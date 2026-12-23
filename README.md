@@ -12,6 +12,9 @@ This project contains two main components:
 | `v2.x.y` | Single-file executable built with PyInstaller, using a pywebview window | [v2 releases](https://github.com/fractal-analytics-platform/fractal-app-lite/releases?q=v2&expanded=true) | [docs/v2-status.md](docs/v2-status.md) |
 | `v3.x.y` | Electron app with an installer (AppImage on Linux) | [v3 releases](https://github.com/fractal-analytics-platform/fractal-app-lite/releases?q=v3&expanded=true) | [docs/v3-status.md](docs/v3-status.md) |
 
+The app can also run directly from the source tree, without packaging anything (`v1`): see
+[Run from source without Electron](#run-from-source-without-electron-v1).
+
 The next two sections cover the `v2` executable. For the Electron app, see the `v3` status report for install
 instructions, and [electron/documentation.md](electron/documentation.md) for how it is built and packaged.
 
@@ -146,21 +149,37 @@ npm run build            # compile TypeScript only → out/
 
 To build the installer for your OS into `electron/dist-electron/`, run `npm run full-build`.
 
-### Backend and pywebview window (v2)
+### Run from source without Electron (v1)
 
-The Python backend can still be run standalone (without Electron) via pixi, e.g. for iterating on the API without rebuilding the desktop shell:
+The app can also run directly from the source tree via [pixi](https://pixi.sh/latest/#installation), with no Electron
+and nothing to package. This also needs Node.js and npm, to build the frontend. Run these commands from the repo root
+(not `electron/`).
+
+Run these two steps once after cloning:
 
 ```bash
-pixi run serve   # runs uvicorn directly, serving the built frontend if present
+# 1. Vendor the fractal-web component library
+pixi run clone-fractal-web
+(cd fractal-web-clone/components && npm install --omit=peer)
+
+# 2. Build the frontend
+pixi run build-frontend
 ```
 
-To open the app in its own desktop window (via pywebview) instead of a browser:
+Then launch the app in its own desktop window (via pywebview):
 
 ```bash
 pixi run app
+pixi run app --open demo.flp   # open a previously saved project
 ```
 
 The `app` task lives in the optional `gui` environment, and pixi picks that environment automatically, so there is no need to add `-e gui`. The first run takes a while, because pixi installs pywebview (plus Qt on Linux). The Electron app does not use any of this.
+
+Or run the API server only, which serves the built frontend at <http://127.0.0.1:8765>:
+
+```bash
+pixi run serve
+```
 
 ### Tests
 
