@@ -24,6 +24,8 @@ gui = [
     "pywebview; sys_platform != 'linux'",
     "pywebview[qt]; sys_platform == 'linux'",
 ]
+# Everything needed to build the single-file pywebview executable (fractal.spec).
+executable = ["fractal-lite[build,gui]"]
 
 [build-system]
 build-backend = "hatchling.build"
@@ -67,6 +69,7 @@ default = { solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }
 build = { features = ["build"], solve-group = "default" }
 gui = { features = ["gui"], solve-group = "default" }
+executable = { features = ["executable"], solve-group = "default" }
 
 [tool.pixi.tasks]
 # Run the API server alone (serves the built frontend if present).
@@ -90,6 +93,10 @@ app = "python -m backend.shell"
 # window on some setups (e.g. Wayland: "Backend texture is not a Vulkan texture").
 [tool.pixi.feature.gui.target.linux-64.tasks]
 app = { cmd = "python -m backend.shell", env = { PYWEBVIEW_GUI = "qt", QTWEBENGINE_CHROMIUM_FLAGS = "--disable-gpu" } }
+
+[tool.pixi.feature.executable.tasks]
+# Build the single-file pywebview executable (v2.x.y releases) into dist/.
+build-executable = "LD_LIBRARY_PATH=.pixi/envs/default/lib pyinstaller fractal.spec --noconfirm --clean"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
