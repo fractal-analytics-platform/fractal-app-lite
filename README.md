@@ -183,21 +183,37 @@ npm run typecheck        # type-check the main process TypeScript (no output = c
 npm run build            # compile TypeScript only → out/
 ```
 
-### Backend-only development
+### Run from source without Electron (v1)
 
-The Python backend can still be run standalone (without Electron) via pixi, e.g. for iterating on the API without rebuilding the desktop shell. Run this from the repo root (not `electron/`):
+The app can also run directly from the source tree via [pixi](https://pixi.sh/latest/#installation), with no Electron
+and nothing to package. This also needs Node.js and npm, to build the frontend. Run these commands from the repo root
+(not `electron/`).
+
+Run these two steps once after cloning:
 
 ```bash
-pixi run serve   # runs uvicorn directly, serving the built frontend if present
+# 1. Vendor the fractal-web component library
+pixi run clone-fractal-web
+(cd fractal-web-clone/components && npm install --omit=peer)
+
+# 2. Build the frontend
+pixi run build-frontend
 ```
 
-To open the app in its own desktop window (via pywebview) instead of a browser:
+Then launch the app in its own desktop window (via pywebview):
 
 ```bash
 pixi run app
+pixi run app --open demo.flp   # open a previously saved project
 ```
 
 The `app` task lives in the optional `gui` environment, and pixi picks that environment automatically, so there is no need to add `-e gui`. The first run takes a while, because pixi installs pywebview (plus Qt on Linux). The Electron app does not use any of this.
+
+Or run the API server only, which serves the built frontend at <http://127.0.0.1:8765>:
+
+```bash
+pixi run serve
+```
 
 ### Tests
 
