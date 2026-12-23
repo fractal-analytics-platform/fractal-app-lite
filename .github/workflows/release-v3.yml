@@ -1,7 +1,7 @@
 name: Create GitHub release
 
-# Runs on every v3.x.y tag push → uploads to a GitHub Release.
-# Can also be triggered manually from the Actions tab → uploads as workflow artifacts (7 days).
+# Runs on every v3.x.y tag push -> uploads to a GitHub Release.
+# Can also be triggered manually from the Actions tab -> uploads as workflow artifacts (7 days).
 on:
   push:
     tags:
@@ -18,7 +18,7 @@ permissions: {}
 jobs:
   # Create the release as a draft first. Draft releases are always mutable, so
   # the 5 matrix jobs below can each upload their own asset to it concurrently
-  # without racing — uploading straight to a freshly-created *published*
+  # without racing - uploading straight to a freshly-created *published*
   # release (e.g. via softprops/action-gh-release per matrix job) fails with
   # "Cannot upload asset to an immutable release" when two jobs hit it at once.
   create-release-draft:
@@ -40,7 +40,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     needs: create-release-draft
     # create-release-draft is skipped (not failed) on a workflow_dispatch run,
-    # since there's no tag to attach a release to — still build in that case.
+    # since there's no tag to attach a release to - still build in that case.
     if: ${{ !cancelled() && !failure() }}
     permissions:
       contents: write
@@ -49,6 +49,7 @@ jobs:
     defaults:
       run:
         working-directory: electron
+    environment: apple-developer
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +76,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -86,17 +87,31 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           npm version "$VERSION" --no-git-tag-version --allow-same-version
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - name: Set up Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: '26'
           package-manager-cache: false
 
-      # Python is needed by the vite.config.js patch (python3 heredoc in the build script).
-      - name: Set up Python 3.12
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      # Python is needed by the vite.config.js patch
+      - name: Set up Python 3.13
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: '3.12'
+          python-version: '3.13'
+
+      - name: Read pinned versions
+        id: versions
+        shell: bash
+        # KEY=value lines (PIXI_VERSION, FRACTAL_WEB_REF), exposed as step outputs.
+        run: grep -E '^[A-Z_]+=' versions.env >> "$GITHUB_OUTPUT"
+
+      - name: Set up pixi
+        uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+        with:
+          # Python and all backend packages come from this locked environment.
+          pixi-version: ${{ steps.versions.outputs.PIXI_VERSION }}
+          environments: build
+          locked: true
 
       - name: Install npm dependencies
         run: npm install
@@ -126,38 +141,22 @@ jobs:
         if: runner.os == 'macOS'
         run: sudo mdutil -a -i off
 
-      # Pass explicit --platform --arch flags so electron-builder ignores the arch
-      # arrays in electron-builder.yml and only builds what this runner can produce.
-      # PyInstaller binaries are platform-specific, so cross-compiling is not possible.
-      # --publish never: with GH_TOKEN set on a tag build, electron-builder would
-      # otherwise auto-publish its artifacts (incl. blockmaps and latest*.yml) to
-      # the GitHub Release, bypassing the filtered upload step below.
-      # Retried a few times: even with Spotlight off, the DMG step can still
-      # hit the same transient hdiutil race on a loaded runner.
+      # Packaging, macOS signing/notarization and retries are explained in
+      # electron/scripts/package-release.sh.
       - name: Package with electron-builder
         shell: bash
-        run: |
-          n=0
-          until npx electron-builder ${{ matrix.eb_flags }} --publish never; do
-            n=$((n + 1))
-            if [ "$n" -ge 3 ]; then
-              echo "electron-builder failed after $n attempts"
-              exit 1
-            fi
-            echo "electron-builder failed (attempt $n/3) — force-detaching any stuck disk images, retrying in 10s..."
-            if [ "$(uname -s)" = "Darwin" ]; then
-              hdiutil info | awk '/^\/dev\/disk/ {print $1}' | xargs -I{} hdiutil detach -force {} 2>/dev/null || true
-            fi
-            sleep 10
-          done
+        run: bash scripts/package-release.sh ${{ matrix.eb_flags }}
         env:
           # Authenticates electron-builder's GitHub downloads (Electron binary, etc.)
           # without hitting anonymous rate limits.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_NOTARY_API_KEY_P8: ${{ secrets.MACOS_NOTARY_API_KEY_P8 }}
+          MACOS_NOTARY_API_KEY_ID: ${{ secrets.MACOS_NOTARY_API_KEY_ID }}
+          MACOS_NOTARY_API_ISSUER_ID: ${{ secrets.MACOS_NOTARY_API_ISSUER_ID }}
 
-      # Apple Silicon refuses to run (and Gatekeeper reports as malware) an app
-      # whose signature doesn't match its contents, so fail the build if the
-      # ad-hoc signature from scripts/after-pack.js isn't valid.
+      # Check the app is signed, notarized and accepted by Gatekeeper.
       - name: Verify code signature (macOS only)
         if: runner.os == 'macOS'
         shell: bash
@@ -166,6 +165,25 @@ jobs:
           echo "App bundle: $APP"
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign --display --verbose=2 "$APP"
+          # Check that the app is notarized and that the proof is inside it.
+          # Notarization means we sent the app to Apple, Apple scanned it for
+          # malware, and Apple gave back a "ticket" saying it looks safe.
+          # "Stapling" means that ticket is attached to the app itself.
+          # Without a stapled ticket, macOS has to ask Apple's servers
+          # online the first time the app is opened; if the user is offline,
+          # macOS may refuse to open it. This command fails if the ticket
+          # is missing or does not match the app.
+          xcrun stapler validate "$APP"
+          # Ask Gatekeeper (the macOS feature that decides whether an app
+          # may run) what it would do if a user opened this app.
+          # It checks that the app is signed with a valid "Developer ID"
+          # certificate and that it is notarized. This is the same check
+          # macOS runs when someone double-clicks an app downloaded from
+          # the internet. If it fails, users would see a warning such as
+          # "app is damaged" or "cannot be opened". "--type execute" means
+          # we are asking about running the app (not installing a package),
+          # and "--verbose=2" prints extra details, e.g. who signed the app.
+          spctl --assess --type execute --verbose=2 "$APP"
 
       # electron-builder's artifactName template (${os}-${arch}) can't tell
       # macos-15-intel and macos-26-intel apart — both build "mac-x64" and
@@ -273,7 +291,7 @@ jobs:
 
       # On manual runs (workflow_dispatch): expose the build as a downloadable artifact.
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref_type != 'tag'
         with:
           name: dist-${{ matrix.platform }}

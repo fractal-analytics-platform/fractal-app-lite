@@ -4,7 +4,6 @@ dependencies = [
     "pydantic",
     "fastapi",
     "uvicorn[standard]",
-    "pywebview",
     "ngio",
     "polars",
     "certifi",
@@ -16,11 +15,17 @@ description = "FastAPI + Svelte desktop port of the Fractal Tasks Sandbox."
 
 [project.optional-dependencies]
 dev = ["ruff", "pytest", "pytest-cov", "httpx"]
-build = ["pyinstaller"]
-
-[project.scripts]
-# Launch the native desktop window (uvicorn in a thread + pywebview).
-fractal-lite-app = "backend.shell:main"
+# Pinned: these end up in the packaged Electron app (see electron/scripts/build-backend.sh).
+build = ["pyinstaller==6.22.3", "websockets==17.3"]
+# Optional native desktop window (backend/shell.py), for running everything locally
+# without Electron. Not needed by the packaged Electron app.
+# On Linux, pywebview also needs Qt to draw the window.
+gui = [
+    "pywebview; sys_platform != 'linux'",
+    "pywebview[qt]; sys_platform == 'linux'",
+]
+# Everything needed to build the single-file pywebview executable (fractal.spec).
+executable = ["fractal-lite[build,gui]"]
 
 [build-system]
 build-backend = "hatchling.build"
@@ -50,6 +55,10 @@ python = ".pixi/envs/dev"
 channels = ["conda-forge"]
 platforms = ["osx-arm64", "osx-64", "linux-64", "win-64"]
 
+[tool.pixi.dependencies]
+# Python version bundled into the packaged Electron app by PyInstaller.
+python = "3.13.*"
+
 
 [tool.pixi.pypi-dependencies]
 fractal_lite = { path = ".", editable = true }
@@ -59,14 +68,14 @@ fractal_lite = { path = ".", editable = true }
 default = { solve-group = "default" }
 dev = { features = ["dev"], solve-group = "default" }
 build = { features = ["build"], solve-group = "default" }
+gui = { features = ["gui"], solve-group = "default" }
+executable = { features = ["executable"], solve-group = "default" }
 
 [tool.pixi.tasks]
 # Run the API server alone (serves the built frontend if present).
 serve = "uvicorn backend.main:app --host 127.0.0.1 --port 8765"
-# Launch the native desktop app.
-app = "python -m backend.shell"
 # Clone fractal-web at the pinned tag into the repo root (idempotent).
-clone-fractal-web = { cmd = "git clone --branch v1.28.3 --depth 1 https://github.com/fractal-analytics-platform/fractal-web.git fractal-web-clone || echo 'fractal-web-clone already exists, skipping'" }
+clone-fractal-web = { cmd = "git clone --branch v1.30.0-a2 --depth 1 https://github.com/fractal-analytics-platform/fractal-web.git fractal-web-clone || echo 'fractal-web-clone already exists, skipping'" }
 # Install JS deps and build the static SvelteKit app.
 build-frontend = { cmd = "npm install && npm run build", cwd = "src/frontend" }
 
@@ -74,13 +83,22 @@ build-frontend = { cmd = "npm install && npm run build", cwd = "src/frontend" }
 test = "pytest"
 test-fast = "pytest -m 'not e2e'"
 lint = "ruff check ."
-[tool.pixi.feature.build.tasks]
+
+[tool.pixi.feature.gui.tasks]
+# Launch the native desktop app (pywebview window instead of Electron).
+app = "python -m backend.shell"
+
+# On Linux, use the Qt backend directly (pywebview would try GTK first, which is not
+# installed) and render without the GPU: Qt WebEngine's GPU compositing shows a blank
+# window on some setups (e.g. Wayland: "Backend texture is not a Vulkan texture").
+[tool.pixi.feature.gui.target.linux-64.tasks]
+app = { cmd = "python -m backend.shell", env = { PYWEBVIEW_GUI = "qt", QTWEBENGINE_CHROMIUM_FLAGS = "--disable-gpu" } }
+
+[tool.pixi.feature.executable.tasks]
+# Build the single-file pywebview executable (v2.x.y releases) into dist/.
 build-executable = "LD_LIBRARY_PATH=.pixi/envs/default/lib pyinstaller fractal.spec --noconfirm --clean"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["e2e: slow end-to-end tests that build task pixi environments"]
 
-
-[tool.pixi.target.linux-64.pypi-dependencies]
-pywebview = { extras = ["qt"] }

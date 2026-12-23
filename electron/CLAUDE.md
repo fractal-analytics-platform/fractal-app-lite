@@ -166,6 +166,7 @@ fractal-app-lite/  (v3 branch)
     ├── resources/              GITIGNORED — populated by build-backend.sh
     │   └── fractal-app-lite/
     │       ├── fractal-app-lite   The executable (fractal-app-lite.exe on Windows)
+    │       ├── pixi               Bundled pixi executable (pixi.exe on Windows), from fetch-pixi.sh
     │       └── _internal/         PyInstaller bundle: Python runtime + all packages + static frontend
     │           ├── backend/
     │           ├── fractal_lite/
@@ -177,13 +178,16 @@ fractal-app-lite/  (v3 branch)
     │
     ├── scripts/
     │   ├── build-frontend.sh   Builds the SvelteKit frontend from ../src/frontend/
-    │   ├── build-backend.sh    Builds the PyInstaller binary (frontend baked in)
+    │   ├── build-backend.sh    Builds the PyInstaller binary (frontend baked in), then runs fetch-pixi.sh
+    │   ├── fetch-pixi.sh       Downloads pixi next to the backend executable
     │   ├── build-components.sh Thin wrapper: runs build-frontend.sh then build-backend.sh
+    │   ├── package-release.sh  Release packaging (release.yml): macOS signing/notarization setup + electron-builder with retries
     │   └── after-pack.js       Post-packaging hook: wraps the Linux binary with --no-sandbox
     │
     ├── out/                    GITIGNORED — compiled TypeScript output (electron-vite)
     ├── dist-electron/          GITIGNORED — final distributable (AppImage / dmg / exe)
     │
+    ├── versions.env            Pinned versions (pixi, fractal-web), read by scripts/ and the GitHub workflows
     ├── electron-builder.yml    Packaging config: targets, extra resources, app metadata
     └── package.json            npm scripts and dev dependencies (Electron, TypeScript, vite)
 ```
@@ -198,9 +202,9 @@ Getting from source to a runnable app requires two independent build steps.
 
 This runs `scripts/build-components.sh`, a thin wrapper that calls `scripts/build-frontend.sh` (steps 1a–1b) and then `scripts/build-backend.sh` (step 1c). Each part can also be run on its own via `npm run build-frontend` / `npm run build-backend` — but note that the backend build bakes the frontend into the PyInstaller bundle, so a frontend change requires both.
 
-**1a. Clone `fractal-web-clone`** (skipped if already present)
+**1a. Clone `fractal-web-clone`** (deleted and re-cloned on every run)
 
-The SvelteKit frontend imports a component library called `fractal-components`. That library lives in a separate GitHub repo (`fractal-analytics-platform/fractal-web`). The build script reads the pinned version tag from `vite.config.js` and shallow-clones it into `fractal-web-clone/` at the repo root (`../fractal-web-clone/` from here). The vite config then aliases `fractal-components` to the source files in that clone.
+The SvelteKit frontend imports a component library called `fractal-components`. That library lives in a separate GitHub repo (`fractal-analytics-platform/fractal-web`). The build script shallow-clones the tag pinned by `FRACTAL_WEB_REF` in `versions.env` into `fractal-web-clone/` at the repo root (`../fractal-web-clone/` from here). The vite config then aliases `fractal-components` to the source files in that clone.
 
 **1b. Build the frontend**
 
@@ -277,7 +281,7 @@ npm version patch && git push && git push --tags  # release
 
 - **No database**: fractal-app-lite uses in-memory state and file-based project storage. There is no PostgreSQL or any other database.
 - **Port is random**: a free port is chosen at startup. Do not hardcode any port number.
-- **`fractal-web-clone`**: the `fractal-web-clone/` directory at the repo root is not a git submodule — it is a plain directory created by `build-frontend.sh` and gitignored. If you delete it, the next `build-frontend.sh` run will re-clone it.
+- **`fractal-web-clone`**: the `fractal-web-clone/` directory at the repo root is not a git submodule — it is a plain directory created by `build-frontend.sh` and gitignored. `build-frontend.sh` deletes and re-clones it on every run.
 - **macOS code-signing**: PyInstaller binaries on macOS 13+ require the `com.apple.security.cs.allow-unsigned-executable-memory` entitlement. Uncomment and configure the `hardenedRuntime` / `entitlements` lines in `electron-builder.yml` when targeting macOS distribution.
 - **macOS notarization**: for public distribution you need an Apple Developer certificate and the `CSC_LINK` / `APPLE_ID` env vars set when running `electron-builder`.
 - **Linux `--no-sandbox`**: the `scripts/after-pack.js` hook wraps the Linux Electron binary in a shell script that passes `--no-sandbox`, which is required when running as root or in certain container environments.

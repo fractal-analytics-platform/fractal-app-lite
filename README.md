@@ -5,11 +5,19 @@
 
 This project contains two main components:
 - fractal-lite: A minimalistic implementation of fractal core concepts (datasets, collection, tasks, workflows, projects, history) without need of a database.
-- A desktop app built with pywebview that serves a Svelte frontend and provides native file dialogs via a Python bridge.
+- A desktop app that serves a Svelte frontend from a FastAPI backend. It is packaged in two ways, and the major version tells them apart:
 
-## Get the executable
+| Version | Packaging | Release assets | Status report |
+| --- | --- | --- | --- |
+| `v2.x.y` | Single-file executable built with PyInstaller, using a pywebview window | [v2 releases](https://github.com/fractal-analytics-platform/fractal-app-lite/releases?q=v2&expanded=true) | [docs/v2-status.md](docs/v2-status.md) |
+| `v3.x.y` | Electron app with an installer (AppImage on Linux) | [v3 releases](https://github.com/fractal-analytics-platform/fractal-app-lite/releases?q=v3&expanded=true) | [docs/v3-status.md](docs/v3-status.md) |
 
-Fractal Lite is distributed as a single-file executable. You can either download
+The next two sections cover the `v2` executable. For the Electron app, see the `v3` status report for install
+instructions, and [electron/documentation.md](electron/documentation.md) for how it is built and packaged.
+
+## Get the executable (v2)
+
+Fractal Lite v2 is distributed as a single-file executable. You can either download
 a pre-built one or build it yourself.
 
 ### Option 1: download a release
@@ -59,7 +67,7 @@ The executable is written to the `dist` folder:
 - Linux and macOS: `dist/fractal`
 - Windows: `dist\fractal.exe`
 
-## How to run the app
+## How to run the executable (v2)
 
 In the commands below, replace `<executable>` with the name of the file you
 downloaded (e.g. `v2.x.y-fractal-ubuntu-22.04`) or with the path of the one you
@@ -109,6 +117,51 @@ To open a previously saved project, pass its path with `--open`:
 
 ## Development
 
+Run the `pixi` commands from the repo root, and the `npm` commands from the `electron/` folder.
+
+### Electron app (v3)
+
+```bash
+npm install
+npm run build-components   # build frontend + Python backend (needed at least once)
+npm run dev
+```
+
+`npm run dev` compiles the TypeScript with hot-reload and launches Electron directly
+from the source tree.
+
+To rebuild only one part (the backend build bakes the frontend into the PyInstaller bundle, so after a frontend change you need both):
+
+```bash
+npm run build-frontend   # rebuild only the SvelteKit frontend (scripts/build-frontend.sh)
+npm run build-backend    # rebuild only the Python binary (scripts/build-backend.sh)
+```
+
+Other useful commands:
+
+```bash
+npm run typecheck        # type-check the main process TypeScript (no output = clean)
+npm run build            # compile TypeScript only → out/
+```
+
+To build the installer for your OS into `electron/dist-electron/`, run `npm run full-build`.
+
+### Backend and pywebview window (v2)
+
+The Python backend can still be run standalone (without Electron) via pixi, e.g. for iterating on the API without rebuilding the desktop shell:
+
+```bash
+pixi run serve   # runs uvicorn directly, serving the built frontend if present
+```
+
+To open the app in its own desktop window (via pywebview) instead of a browser:
+
+```bash
+pixi run app
+```
+
+The `app` task lives in the optional `gui` environment, and pixi picks that environment automatically, so there is no need to add `-e gui`. The first run takes a while, because pixi installs pywebview (plus Qt on Linux). The Electron app does not use any of this.
+
 ### Tests
 
 ```bash
@@ -121,6 +174,29 @@ pixi run -e dev test-fast      # skip slow e2e tests
 ```bash
 pixi run -e dev lint
 ```
+
+## Releasing a new version
+
+Pushing a version tag builds the app on Linux, Windows and macOS (Intel and Apple Silicon) and publishes it as a
+GitHub Release. The major version in the tag selects what gets built:
+
+| Tag | Workflow | Builds |
+| --- | --- | --- |
+| `v2.x.y` | [`release-v2.yml`](.github/workflows/release-v2.yml) | PyInstaller single-file executables |
+| `v3.x.y` | [`release-v3.yml`](.github/workflows/release-v3.yml) | Electron apps (`.AppImage`, `.exe`, `.dmg`) |
+
+For example, to make an Electron release:
+
+```bash
+git tag v3.x.y
+git push origin v3.x.y
+```
+
+Pre-release tags such as `v2.x.ya0` or `v3.x.yrc1` trigger the same workflows.
+
+The v3 workflow can also be started manually from the **Actions** tab. When run from a branch, it creates no release and
+uploads the builds as workflow artifacts, kept for 7 days. It signs and notarizes the macOS app, which requires the
+secrets described in [docs/macos-signing.md](docs/macos-signing.md).
 
 ## License
 
