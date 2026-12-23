@@ -1,6 +1,8 @@
 import json
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -11,6 +13,33 @@ from typing import Any
 
 # A callback invoked once per line of subprocess output (newline stripped).
 OnOutput = Callable[[str], None]
+
+
+def pixi_executable() -> str:
+    """Return the path to the ``pixi`` executable.
+
+    In the packaged (PyInstaller) app, always use the pixi executable bundled
+    next to the app executable (placed there by
+    ``electron/scripts/fetch-pixi.sh``), so the app never depends on a pixi
+    installed on the user's machine.
+
+    When running from source (dev mode, tests) there is no bundled pixi, so use
+    ``pixi`` from ``PATH``, falling back to pixi's default install dir
+    (``$PIXI_HOME/bin``, else ``~/.pixi/bin``). Returns plain ``"pixi"`` if it
+    can't be found anywhere, so the caller's ``FileNotFoundError`` still names
+    it.
+    """
+
+    if getattr(sys, "frozen", False): # True in the packaged (PyInstaller) app
+        return str(
+            Path(sys.executable).parent
+            / ("pixi.exe" if sys.platform == "win32" else "pixi")
+        )
+    found = shutil.which("pixi")
+    if found:
+        return found
+    pixi_home = Path(os.environ.get("PIXI_HOME", Path.home() / ".pixi"))
+    return shutil.which("pixi", path=str(pixi_home / "bin")) or "pixi"
 
 
 class RunCancelled(Exception):
@@ -125,7 +154,7 @@ def _run_executable(
             json.dump(kwargs, f)
 
         cmd = [
-            "pixi",
+            pixi_executable(),
             "run",
             "--manifest-path",
             str(pyproject_path),
