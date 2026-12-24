@@ -141,7 +141,7 @@ jobs:
         if: runner.os == 'macOS'
         run: sudo mdutil -a -i off
 
-      # Packaging, macOS signing/notarization and retries are explained in
+      # Packaging and macOS signing/notarization are explained in
       # electron/scripts/package-release.sh.
       - name: Package with electron-builder
         shell: bash
