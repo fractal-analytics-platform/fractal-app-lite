@@ -27,7 +27,10 @@ export default {
 	resolve: {
 		alias: {
 			'fractal-components': fractalComponents
-		}
+		},
+		// The clone has no node_modules, so Vite cannot find the packages its sources import.
+		// `dedupe` makes Vite take them from this project's node_modules instead.
+		dedupe: ['ajv', 'ajv-formats', 'slim-select', 'svelte', 'color-hash', 'marked', 'dompurify']
 	},
 	server: {
 		fs: {
