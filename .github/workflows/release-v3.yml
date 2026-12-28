@@ -242,7 +242,7 @@ jobs:
           # Windows: win-unpacked/Fractal Lite.exe
           case "$(uname -s)" in
             Linux)
-              ELECTRON=$(find dist-electron/linux-unpacked -maxdepth 1 -type f ! -name '*.bin' | head -1)
+              ELECTRON=dist-electron/linux-unpacked/fractal-lite
               RUNNER="xvfb-run --auto-servernum"
               ;;
             Darwin)
@@ -263,6 +263,7 @@ jobs:
           WAITED=0
           while [ $WAITED -lt 90 ]; do
             grep -q '\[TIMING\] page loaded' "$LOG" 2>/dev/null && break
+            kill -0 $PID 2>/dev/null || break  # the app has exited
             sleep 1
             WAITED=$((WAITED + 1))
           done
