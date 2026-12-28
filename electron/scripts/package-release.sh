@@ -34,19 +34,4 @@ unset MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_NOTARY_API_K
 # --publish never: with GH_TOKEN set on a tag build, electron-builder would
 # otherwise auto-publish its artifacts (incl. blockmaps and latest*.yml) to
 # the GitHub Release, bypassing the filtered upload step in release.yml.
-#
-# Retried a few times: even with Spotlight off, the DMG step can still hit a
-# transient hdiutil race on a loaded runner.
-n=0
-until npx electron-builder "$@" --publish never; do
-  n=$((n + 1))
-  if [ "$n" -ge 3 ]; then
-    echo "electron-builder failed after $n attempts"
-    exit 1
-  fi
-  echo "electron-builder failed (attempt $n/3) — force-detaching any stuck disk images, retrying in 10s..."
-  if [ "$(uname -s)" = "Darwin" ]; then
-    hdiutil info | awk '/^\/dev\/disk/ {print $1}' | xargs -I{} hdiutil detach -force {} 2>/dev/null || true
-  fi
-  sleep 10
-done
+npx electron-builder "$@" --publish never

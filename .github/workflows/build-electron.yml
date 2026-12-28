@@ -47,12 +47,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set fake version
-        shell: bash
-        run: |
-          VERSION="v9.9.9"
-          npm version "$VERSION" --no-git-tag-version --allow-same-version
-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
@@ -100,24 +94,8 @@ jobs:
       # --publish never: with GH_TOKEN set on a tag build, electron-builder would
       # otherwise auto-publish its artifacts (incl. blockmaps and latest*.yml) to
       # the GitHub Release, bypassing the filtered upload step below.
-      # Retried a few times: even with Spotlight off, the DMG step can still
-      # hit the same transient hdiutil race on a loaded runner.
       - name: Package with electron-builder
-        shell: bash
-        run: |
-          n=0
-          until npx electron-builder ${{ matrix.eb_flags }} --publish never; do
-            n=$((n + 1))
-            if [ "$n" -ge 3 ]; then
-              echo "electron-builder failed after $n attempts"
-              exit 1
-            fi
-            echo "electron-builder failed (attempt $n/3) - force-detaching any stuck disk images, retrying in 10s..."
-            if [ "$(uname -s)" = "Darwin" ]; then
-              hdiutil info | awk '/^\/dev\/disk/ {print $1}' | xargs -I{} hdiutil detach -force {} 2>/dev/null || true
-            fi
-            sleep 10
-          done
+        run: npx electron-builder ${{ matrix.eb_flags }} --publish never
         env:
           # Authenticates electron-builder's GitHub downloads (Electron binary, etc.)
           # without hitting anonymous rate limits.
