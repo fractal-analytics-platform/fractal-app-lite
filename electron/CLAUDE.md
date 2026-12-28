@@ -210,7 +210,7 @@ The SvelteKit frontend imports a component library called `fractal-components`. 
 
 Runs `npm ci && npm run build` inside `../src/frontend/` (the repo-root Python/SvelteKit source). SvelteKit with `adapter-static` compiles the Svelte components into plain HTML, JavaScript, and CSS files in `../src/frontend/build/`. These are static files — no server-side rendering, no Node.js needed at runtime.
 
-Because `fractal-web-clone` has no `node_modules` of its own, vite 8's bundler (rolldown) cannot resolve its dependencies at build time. The script temporarily patches `vite.config.js` to add `resolve.dedupe` — forcing those packages to resolve from the frontend's own `node_modules`. It reads the committed file content directly from git, writes the patched version, runs the build, then restores the original with `git checkout`. The working tree is clean before and after.
+Because `fractal-web-clone` has no `node_modules` of its own, vite 8's bundler (rolldown) cannot resolve its dependencies at build time. `resolve.dedupe` in `vite.config.js` forces those packages to resolve from the frontend's own `node_modules`. If `fractal-components` starts importing a new package, add it both to that list and to the frontend's `package.json`.
 
 **1c. Build the PyInstaller binary**
 

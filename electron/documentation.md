@@ -224,10 +224,7 @@ The build fails without a workaround.
 
 The fix is `resolve.dedupe` in `vite.config.js`: this tells Vite "for these
 specific packages, always use the single copy from the root project's
-`node_modules/`, regardless of where the importing code lives." We don't want
-to commit this change permanently, so `build-frontend.sh` applies the patch
-temporarily just for the duration of the build, then restores the original
-file.
+`node_modules/`, regardless of where the importing code lives."
 
 ### Step 2 — Bundle the Python backend with PyInstaller
 
@@ -348,8 +345,7 @@ Each machine runs the exact same sequence of steps:
 2. Set version — extract version number from the git tag (e.g. v3.1.5 → 3.1.5)
               and write it into package.json (npm version)
 3. Set up Node.js 26
-4. Set up Python 3.12  ← needed by the vite.config.js patch (a Python heredoc)
-                          and by PyInstaller
+4. Set up Python 3.12  ← needed by scripts/fetch-pixi.sh
 5. npm install         ← installs Electron, TypeScript, electron-vite, electron-builder
 6. build-components.sh ← wrapper: build-frontend.sh (Step 1) + build-backend.sh (Step 2)
 7. npm run build       ← Step 3 (compile TypeScript)
