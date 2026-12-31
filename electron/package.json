@@ -25,5 +25,8 @@
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "typescript": "^5.4.0"
+  },
+  "dependencies": {
+    "update-electron-app": "^3.3.0"
   }
 }
