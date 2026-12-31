@@ -241,7 +241,7 @@ The output is copied to `resources/fractal-app-lite/`. The temp directory and an
 `npm run package` calls `electron-builder`, which:
 1. Takes the compiled JS from `out/`.
 2. Copies `resources/fractal-app-lite/` into the app bundle as "extra resources" (configured in `electron-builder.yml`). These end up at `process.resourcesPath` inside the packaged app.
-3. Packages everything into a platform-specific distributable in `dist-electron/`: an AppImage on Linux, a dmg on macOS, an NSIS installer on Windows.
+3. Packages everything into a platform-specific distributable in `dist-electron/`: an AppImage on Linux, a dmg and a zip (for updates) on macOS, an NSIS installer on Windows.
 
 `npm run full-build` runs both steps in sequence.
 
@@ -282,6 +282,7 @@ npm version patch && git push && git push --tags  # release
 - **No database**: fractal-app-lite uses in-memory state and file-based project storage. There is no PostgreSQL or any other database.
 - **Port is random**: a free port is chosen at startup. Do not hardcode any port number.
 - **`fractal-web-clone`**: the `fractal-web-clone/` directory at the repo root is not a git submodule — it is a plain directory created by `build-frontend.sh` and gitignored. `build-frontend.sh` deletes and re-clones it on every run.
+- **Auto-update**: `electron-updater` reads `latest*.yml` from GitHub's "latest" release (`publish` in `electron-builder.yml`, upload steps in `release.yml`). Release assets must keep the names electron-builder gives them, and pre-releases must be marked as such on GitHub.
 - **macOS code-signing**: PyInstaller binaries on macOS 13+ require the `com.apple.security.cs.allow-unsigned-executable-memory` entitlement. Uncomment and configure the `hardenedRuntime` / `entitlements` lines in `electron-builder.yml` when targeting macOS distribution.
 - **macOS notarization**: for public distribution you need an Apple Developer certificate and the `CSC_LINK` / `APPLE_ID` env vars set when running `electron-builder`.
 - **Linux `--no-sandbox`**: the `scripts/after-pack.js` hook wraps the Linux Electron binary in a shell script that passes `--no-sandbox`, which is required when running as root or in certain container environments.

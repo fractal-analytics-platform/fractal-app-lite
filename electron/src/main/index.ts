@@ -4,6 +4,7 @@ import type { ChildProcess } from 'child_process'
 import * as path from 'path'
 import * as net from 'net'
 import * as fs from 'fs'
+import { autoUpdater } from 'electron-updater'
 
 const appStart = Date.now()
 const t = (label: string): void => console.log(`[TIMING] ${label}: ${Date.now() - appStart}ms`)
@@ -100,6 +101,36 @@ function terminateAll(): void {
   }
 }
 
+// ---- Auto-update ----
+// Updates come from GitHub Releases (`publish` in electron-builder.yml). A new
+// version is downloaded in the background, then installed when the user agrees
+// to restart or, failing that, the next time they quit.
+
+// Set automatically to true when running an alpha/beta/rc build, which would
+// then look only for tags of its own channel and never find a stable release.
+autoUpdater.allowPrerelease = false
+
+autoUpdater.on('update-downloaded', async ({ version }) => {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'Update available',
+    message: `Fractal Lite ${version} is ready to install.`,
+    detail:
+      'Restarting stops any running job. If you choose Later, the update is ' +
+      'installed when you close the app.',
+    buttons: ['Restart now', 'Later'],
+    defaultId: 1,
+    cancelId: 1,
+  })
+  if (response === 0) autoUpdater.quitAndInstall()
+})
+
+// No-op in development. Failures (e.g. offline) must never affect the app.
+function checkForUpdates(): void {
+  autoUpdater.checkForUpdates().catch((err) => console.error('Update check failed:', err))
+}
+
 // ---- Window / bootstrap ----
 
 function getLogoDataURI(): string {
@@ -190,6 +221,7 @@ async function bootstrap(): Promise<void> {
     mainWindow.webContents.once('did-finish-load', () => t('page loaded'))
     t('navigation started')
     await mainWindow.loadURL(`http://127.0.0.1:${port}`)
+    checkForUpdates()
   } catch (err) {
     terminateAll()
     dialog.showErrorBox('Startup failed', String(err))

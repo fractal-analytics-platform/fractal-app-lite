@@ -21,11 +21,15 @@ Download the asset matching your OS:
 
 | OS | Asset |
 | --- | --- |
-| Linux (x86_64, Ubuntu 22.04 or newer) | `v3.x.y-FractalLite-ubuntu-22.04.AppImage` |
-| Windows (x86_64) | `v3.x.y-FractalLite-windows-2025.exe` |
-| macOS, Apple Silicon (M1 or newer) | `v3.x.y-FractalLite-macos-26.dmg` |
-| macOS, Intel, macOS 15 | `v3.x.y-FractalLite-macos-15-intel.dmg` |
-| macOS, Intel, macOS 26 or newer | `v3.x.y-FractalLite-macos-26-intel.dmg` |
+| Linux (x86_64, Ubuntu 22.04 or newer) | `FractalLite-3.x.y-linux-x86_64.AppImage` |
+| Windows (x86_64) | `FractalLite-3.x.y-win-x64.exe` |
+| macOS, Apple Silicon (M1 or newer) | `FractalLite-3.x.y-mac-arm64.dmg` |
+| macOS, Intel, macOS 15 or newer | `FractalLite-3.x.y-mac-x64.dmg` |
+
+The app checks for new stable releases when it starts and downloads them in the
+background. It then asks whether to restart; otherwise the update is installed when
+you close the app. On Linux, keep the AppImage in a folder you can write to.
+The `.zip`, `.yml` and `.blockmap` assets are used by the updater, so you can ignore them.
 
 ### Option 2: build it locally
 

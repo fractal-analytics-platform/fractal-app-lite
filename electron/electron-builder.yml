@@ -3,12 +3,17 @@ productName: Fractal Lite
 artifactName: FractalLite-${version}-${os}-${arch}.${ext}
 copyright: Copyright © 2026 BioVisionCenter
 
-# No electron-updater is used, so there's nothing to publish. Without this,
-# electron-builder still tries to auto-detect a GitHub publish provider from
-# `.git/config` to generate update-info metadata (latest*.yml) — which fails
-# with "Cannot read properties of null (reading 'channel')" here because this
-# package.json lives in electron/, not at the repo root where .git is.
-publish: null
+# Where electron-updater looks for new versions. This also makes electron-builder
+# generate the update metadata (latest*.yml). The files are uploaded by
+# release.yml, not by electron-builder (`--publish never`).
+publish:
+  provider: github
+  owner: fractal-analytics-platform
+  repo: fractal-app-lite
+
+# Always name the metadata latest*.yml. Otherwise a version like 3.2.0-a1 gets
+# its own channel (a1*.yml), and that build never finds later stable releases.
+detectUpdateChannel: false
 
 directories:
   buildResources: build-resources
@@ -38,8 +43,14 @@ mac:
   entitlements: build-resources/entitlements.mac.plist
   entitlementsInherit: build-resources/entitlements.mac.plist
   icon: build-resources/icon-mac.png
+  # dmg is for the first install, zip is what electron-updater downloads.
   target:
     - target: dmg
+    - target: zip
+
+dmg:
+  # Keep the dmg out of latest-mac.yml, since updates only use the zip.
+  writeUpdateInfo: false
 
 linux:
   icon: build-resources/fractal_logo.png

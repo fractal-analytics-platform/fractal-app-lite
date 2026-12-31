@@ -32,8 +32,8 @@ fi
 unset MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_NOTARY_API_KEY_P8
 
 # --publish never: with GH_TOKEN set on a tag build, electron-builder would
-# otherwise auto-publish its artifacts (incl. blockmaps and latest*.yml) to
-# the GitHub Release, bypassing the filtered upload step in release.yml.
+# otherwise auto-publish its artifacts to the GitHub Release, bypassing the
+# upload steps in release.yml (which also merge the two latest-mac.yml files).
 #
 # Retried a few times: even with Spotlight off, the DMG step can still hit a
 # transient hdiutil race on a loaded runner.

@@ -331,14 +331,13 @@ of `build-frontend.sh` will re-clone it.
 ## 6. The CI pipeline
 
 The GitHub Actions workflow (`.github/workflows/release.yml`) runs on a push of
-a `v3.x.y` tag, building on five machines in parallel, one per platform:
+a `v3.x.y` tag, building on four machines in parallel, one per platform:
 
 | Runner            | Produces                          |
 |-------------------|-----------------------------------|
 | ubuntu-22.04      | Linux AppImage (x64)              |
-| macos-26          | macOS dmg (arm64, Apple Silicon)  |
-| macos-26-intel    | macOS dmg (x64, Intel)            |
-| macos-15-intel    | macOS dmg (x64, Intel)            |
+| macos-26          | macOS dmg + zip (arm64)           |
+| macos-15-intel    | macOS dmg + zip (x64, Intel)      |
 | windows-2025      | Windows NSIS installer (x64)      |
 
 Each machine runs the exact same sequence of steps:
@@ -357,7 +356,7 @@ Each machine runs the exact same sequence of steps:
 9. Upload result
 ```
 
-**Why five separate machines and not cross-compilation?**
+**Why four separate machines and not cross-compilation?**
 
 PyInstaller bundles the Python runtime for the machine it runs on. A PyInstaller
 build on Linux produces a Linux binary; it cannot produce a macOS binary. The
@@ -367,7 +366,8 @@ platform requires a real runner of that platform.
 **When does it run?**
 
 - **On a `v3.x.y` tag push** (e.g. `git tag v3.1.5 && git push --tags`): the
-  workflow runs and uploads the five distributables to a GitHub Release. This
+  workflow runs and uploads the distributables to a GitHub Release, together
+  with the metadata used by the auto-updater (`latest*.yml`, blockmaps). This
   is the normal release flow.
 - **On manual trigger** (`workflow_dispatch` from the Actions tab): the workflow
   runs but uploads the results as temporary workflow artifacts (kept for 7 days)
