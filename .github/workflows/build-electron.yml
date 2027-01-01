@@ -53,12 +53,12 @@ jobs:
           VERSION="v9.9.9"
           npm version "$VERSION" --no-git-tag-version --allow-same-version
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
           package-manager-cache: false
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
 
@@ -68,7 +68,7 @@ jobs:
         # KEY=value lines (PIXI_VERSION, FRACTAL_WEB_REF), exposed as step outputs.
         run: grep -E '^[A-Z_]+=' versions.env >> "$GITHUB_OUTPUT"
 
-      - uses: prefix-dev/setup-pixi@ad1da6449d9e506fd127fd67ab2d054a769f6a94 # v0.11.2
+      - uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
         with:
           # Python and all backend packages come from this locked environment.
           pixi-version: ${{ steps.versions.outputs.PIXI_VERSION }}
